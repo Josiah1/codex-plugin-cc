@@ -145,7 +145,7 @@ Examples:
 /codex:rescue investigate why the tests started failing
 /codex:rescue fix the failing test with the smallest safe patch
 /codex:rescue --resume apply the top fix from the last run
-/codex:rescue --model gpt-5.4-mini --effort medium investigate the flaky integration test
+/codex:rescue --model gpt-5.6-terra --effort medium investigate the flaky integration test
 /codex:rescue --model spark fix the issue quickly
 /codex:rescue --background investigate the regression
 ```
@@ -158,7 +158,8 @@ Ask Codex to redesign the database connection to be more resilient.
 
 **Notes:**
 
-- if you do not pass `--model` or `--effort`, Codex chooses its own defaults.
+- delegated tasks select Codex's current visible catalog default (currently `gpt-5.6-sol`) and its strongest standard reasoning effort, preferring `max`; future catalog defaults such as GPT-5.7 or GPT-6 are picked up automatically.
+- an explicit `--model` or `--effort` always overrides the corresponding default and is passed through unchanged.
 - if you say `spark`, the plugin maps that to `gpt-5.3-codex-spark`
 - follow-up rescue requests can continue the latest Codex task in the repo
 
@@ -270,10 +271,10 @@ The Codex plugin wraps the [Codex app server](https://developers.openai.com/code
 
 ### Common Configurations
 
-If you want to change the default reasoning effort or the default model that gets used by the plugin, you can define that inside your user-level or project-level `config.toml`. For example to always use `gpt-5.4-mini` on `high` for a specific project you can add the following to a `.codex/config.toml` file at the root of the directory you started Claude in:
+Delegated `/codex:rescue` tasks use Codex's current visible catalog default model and its strongest standard effort, preferring `max`. Override either value per call with `--model` or `--effort`; explicit values take precedence. Other Codex configuration still comes from your user-level or trusted project-level `config.toml`. For example:
 
 ```toml
-model = "gpt-5.4-mini"
+model = "gpt-5.6-terra"
 model_reasoning_effort = "high"
 ```
 
@@ -284,6 +285,10 @@ Your configuration will be picked up based on:
 - project-level overrides only load when the [project is trusted](https://developers.openai.com/codex/config-advanced#project-config-files-codexconfigtoml)
 
 Check out the Codex docs for more [configuration options](https://developers.openai.com/codex/config-reference).
+
+### Syncing OpenAI Updates
+
+Run `npm run sync-upstream` from a clean `main` branch. It adds the official upstream remote when needed, merges `openai/codex-plugin-cc`, runs the test suite, and pushes the updated fork only if the tests pass.
 
 ### Moving The Work Over To Codex
 

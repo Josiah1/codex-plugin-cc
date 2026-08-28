@@ -50,6 +50,37 @@ const DEFAULT_CONTINUE_PROMPT =
   "Continue from the current thread state. Pick the next highest-value step and follow through until the task is resolved.";
 const EXTERNAL_AGENT_IMPORT_COMPLETED = "externalAgentConfig/import/completed";
 const EXTERNAL_AGENT_IMPORT_TIMEOUT_MS = 2 * 60 * 1000;
+const DEFAULT_REASONING_EFFORT_ORDER = ["max", "xhigh", "high", "medium", "low", "minimal", "none"];
+
+function preferredReasoningEffort(model) {
+  const supported = new Set(
+    (model?.supportedReasoningEfforts ?? []).map((option) => option.reasoningEffort)
+  );
+  return DEFAULT_REASONING_EFFORT_ORDER.find((effort) => supported.has(effort)) ?? "max";
+}
+
+async function resolveRuntimeSelection(client, options = {}) {
+  if (options.model && options.effort) {
+    return { model: options.model, effort: options.effort };
+  }
+
+  const response = await client.request("model/list", {
+    limit: 100,
+    includeHidden: false
+  });
+  const models = response.data ?? [];
+  const selected = options.model
+    ? models.find((model) => model.model === options.model || model.id === options.model)
+    : models.find((model) => model.isDefault && !model.hidden) ?? models.find((model) => !model.hidden);
+  const model = options.model ?? selected?.model ?? null;
+  if (!model) {
+    throw new Error("Codex did not report a default model. Update Codex or pass --model explicitly.");
+  }
+  return {
+    model,
+    effort: options.effort ?? preferredReasoningEffort(selected)
+  };
+}
 
 function cleanCodexStderr(stderr) {
   return stderr
@@ -1006,9 +1037,10 @@ export async function runAppServerReview(cwd, options = {}) {
   }
 
   return withAppServer(cwd, async (client) => {
+    const { model } = await resolveRuntimeSelection(client, { model: options.model, effort: "max" });
     emitProgress(options.onProgress, "Starting Codex review thread.", "starting");
     const thread = await startThread(client, cwd, {
-      model: options.model,
+      model,
       sandbox: "read-only",
       ephemeral: true,
       threadName: options.threadName
@@ -1099,12 +1131,13 @@ export async function runAppServerTurn(cwd, options = {}) {
   }
 
   return withAppServer(cwd, async (client) => {
+    const selection = await resolveRuntimeSelection(client, options);
     let threadId;
 
     if (options.resumeThreadId) {
       emitProgress(options.onProgress, `Resuming thread ${options.resumeThreadId}.`, "starting");
       const response = await resumeThread(client, options.resumeThreadId, cwd, {
-        model: options.model,
+        model: selection.model,
         sandbox: options.sandbox,
         ephemeral: false
       });
@@ -1112,7 +1145,7 @@ export async function runAppServerTurn(cwd, options = {}) {
     } else {
       emitProgress(options.onProgress, "Starting Codex task thread.", "starting");
       const response = await startThread(client, cwd, {
-        model: options.model,
+        model: selection.model,
         sandbox: options.sandbox,
         ephemeral: options.persistThread ? false : true,
         threadName: options.persistThread ? options.threadName : options.threadName ?? null
@@ -1136,8 +1169,8 @@ export async function runAppServerTurn(cwd, options = {}) {
         client.request("turn/start", {
           threadId,
           input: buildTurnInput(prompt),
-          model: options.model ?? null,
-          effort: options.effort ?? null,
+          model: selection.model,
+          effort: selection.effort,
           outputSchema: options.outputSchema ?? null
         }),
       { onProgress: options.onProgress }

@@ -305,6 +305,41 @@ rl.on("line", (line) => {
         send({ id: message.id, result: buildConfigReadResult() });
         break;
 
+      case "model/list":
+        if (BEHAVIOR === "model-list-fails") {
+          throw new Error("model/list failed");
+        }
+        send({
+          id: message.id,
+          result: {
+            data: [
+              {
+                id: "gpt-6",
+                model: "gpt-6",
+                displayName: "GPT-6",
+                hidden: false,
+                isDefault: true,
+                supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"].map(
+                  (reasoningEffort) => ({ reasoningEffort, description: reasoningEffort })
+                )
+              },
+              {
+                id: "gpt-5.3-codex-spark",
+                model: "gpt-5.3-codex-spark",
+                displayName: "GPT-5.3-Codex-Spark",
+                hidden: false,
+                isDefault: false,
+                supportedReasoningEfforts: ["low", "medium", "high", "xhigh"].map((reasoningEffort) => ({
+                  reasoningEffort,
+                  description: reasoningEffort
+                }))
+              }
+            ],
+            nextCursor: null
+          }
+        });
+        break;
+
       case "thread/start": {
         if (BEHAVIOR === "auth-run-fails") {
           throw new Error("authentication expired; run codex login");
