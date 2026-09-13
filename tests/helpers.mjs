@@ -4,6 +4,12 @@ import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 
+// Claude Code exports these for the plugin's own session hooks; a suite started
+// from such a shell must not inherit them or state and runtime tests misresolve.
+for (const name of ["CLAUDE_PLUGIN_DATA", "CODEX_COMPANION_SESSION_ID", "CODEX_COMPANION_TRANSCRIPT_PATH"]) {
+  delete process.env[name];
+}
+
 export function makeTempDir(prefix = "codex-plugin-test-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
