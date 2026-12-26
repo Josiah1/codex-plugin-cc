@@ -13,7 +13,7 @@ function read(relativePath) {
 
 test("review command uses AskUserQuestion and background Bash while staying review-only", () => {
   const source = read("commands/review.md");
-  assert.match(source, /AskUserQuestion/);
+  assert.match(source, /Only when neither execution flag was supplied, use `AskUserQuestion` exactly once/i);
   assert.match(source, /\bBash\(/);
   assert.match(source, /Do not fix issues/i);
   assert.match(source, /review-only/i);
@@ -41,7 +41,7 @@ test("review command uses AskUserQuestion and background Bash while staying revi
 
 test("adversarial review command uses AskUserQuestion and background Bash while staying review-only", () => {
   const source = read("commands/adversarial-review.md");
-  assert.match(source, /AskUserQuestion/);
+  assert.match(source, /Only when neither execution flag was supplied, use `AskUserQuestion` exactly once/i);
   assert.match(source, /\bBash\(/);
   assert.match(source, /Do not fix issues/i);
   assert.match(source, /review-only/i);
@@ -113,11 +113,14 @@ test("rescue command absorbs continue semantics", () => {
   assert.match(rescue, /default to foreground/i);
   assert.match(rescue, /Do not forward them to `task`/i);
   assert.match(rescue, /`--model` and `--effort` are runtime-selection flags/i);
-  assert.match(rescue, /runtime selects Codex's current visible catalog default \(currently `gpt-5\.6-sol`\)/i);
+  assert.match(rescue, /runtime selects Codex's current visible catalog default/i);
+  assert.match(rescue, /available: false.*`--fresh`/i);
+  assert.match(rescue, /on failure.*stdout, stderr and exit status verbatim/i);
   assert.match(rescue, /preserve that exact selection/i);
   assert.match(rescue, /Map only `spark` to `gpt-5\.3-codex-spark`/i);
-  assert.match(rescue, /If the request includes `--resume`, do not ask whether to continue/i);
-  assert.match(rescue, /If the request includes `--fresh`, do not ask whether to continue/i);
+  assert.match(rescue, /only leading options from the argument hint control routing/i);
+  assert.match(rescue, /leading `--resume` or `--fresh`.*do not ask whether to continue/i);
+  assert.doesNotMatch(rescue, /if the request includes `--(?:resume|fresh|background|wait)`/i);
   assert.match(rescue, /If the user chooses continue, add `--resume`/i);
   assert.match(rescue, /If the user chooses a new thread, add `--fresh`/i);
   assert.match(rescue, /thin forwarder only/i);
@@ -128,37 +131,45 @@ test("rescue command absorbs continue semantics", () => {
   assert.match(agent, /--resume/);
   assert.match(agent, /--fresh/);
   assert.match(agent, /thin forwarding wrapper/i);
-  assert.match(agent, /prefer foreground for a small, clearly bounded rescue request/i);
-  assert.match(agent, /If the user did not explicitly choose `--background` or `--wait` and the task looks complicated, open-ended, multi-step, or likely to keep Codex running for a long time, prefer background execution/i);
+  assert.match(agent, /caller chooses.*foreground.*background/i);
+  assert.match(agent, /direct handoffs without a user preference.*foreground for a small bounded task and background for complex or long-running work/i);
+  assert.match(agent, /run `task` in the foreground.*background/i);
   assert.match(agent, /Use exactly one `Bash` call/i);
   assert.match(agent, /Do not inspect the repository, read files, grep, monitor progress, poll status, fetch results, cancel jobs, summarize output, or do any follow-up work of your own/i);
   assert.match(agent, /Do not call `review`, `adversarial-review`, `status`, `result`, or `cancel`/i);
-  assert.match(agent, /runtime selects Codex's current visible catalog default \(currently `gpt-5\.6-sol`\)/i);
+  assert.match(agent, /runtime selects Codex's current visible catalog default/i);
   assert.match(agent, /pass that exact value through/i);
   assert.match(agent, /If the user asks for `spark`, map that to `--model gpt-5\.3-codex-spark`/i);
-  assert.match(agent, /If the user asks for a concrete model name such as `gpt-5\.6-terra`, pass it through unchanged with `--model`/i);
+  assert.match(agent, /concrete model name.*unchanged with `--model`/i);
   assert.match(agent, /Return the stdout of the `codex-companion` command exactly as-is/i);
   assert.match(agent, /If the Bash call fails or Codex cannot be invoked, return the command's stdout, stderr, and exit status verbatim/i);
-  assert.match(agent, /gpt-5-4-prompting/);
-  assert.match(agent, /only to tighten the user's request into a better Codex prompt/i);
-  assert.match(agent, /Do not use that skill to inspect the repository, reason through the problem yourself, draft a solution, or do any independent work/i);
+  for (const source of [agent, runtimeSkill]) {
+    assert.doesNotMatch(source, /gpt-5-4-prompting|rewrite the user's request/i);
+    assert.match(source, /preserve the user's task text as-is apart from stripping routing flags/i);
+    assert.match(source, /review, diagnosis, or research without edits/i);
+  }
+  assert.match(agent, /do not.*draft a solution.*independent analysis/i);
   assert.match(runtimeSkill, /only job is to invoke `task` once and return that stdout unchanged/i);
   assert.match(runtimeSkill, /Do not call `setup`, `review`, `adversarial-review`, `status`, `result`, or `cancel`/i);
-  assert.match(runtimeSkill, /use the `gpt-5-4-prompting` skill to rewrite the user's request into a tighter Codex prompt/i);
-  assert.match(runtimeSkill, /That prompt drafting is the only Claude-side work allowed/i);
-  assert.match(runtimeSkill, /helper selects Codex's current visible catalog default \(currently `gpt-5\.6-sol`\)/i);
+  assert.match(runtimeSkill, /helper selects Codex's current visible catalog default/i);
+  assert.match(runtimeSkill, /first visible entry/i);
+  assert.match(runtimeSkill, /`max` over `xhigh`.*`ultra` remains explicit-only/i);
   assert.match(runtimeSkill, /pass that exact value through/i);
   assert.match(runtimeSkill, /Map `spark` to `--model gpt-5\.3-codex-spark`/i);
-  assert.match(runtimeSkill, /If the forwarded request includes `--background` or `--wait`, treat that as Claude-side execution control only/i);
-  assert.match(runtimeSkill, /Strip it before calling `task`/i);
+  assert.match(runtimeSkill, /leading `--background` and `--wait`.*Claude-side execution controls only/i);
+  assert.match(runtimeSkill, /Strip them before calling `task`/i);
   assert.match(runtimeSkill, /`--effort`: accepted values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`/i);
   assert.match(runtimeSkill, /Do not inspect the repository, read files, grep, monitor progress, poll status, fetch results, cancel jobs, summarize output, or do any follow-up work of your own/i);
   assert.match(runtimeSkill, /If the Bash call fails or Codex cannot be invoked, return the command's stdout, stderr, and exit status verbatim/i);
   assert.match(readme, /`codex:codex-rescue` subagent/i);
-  assert.match(readme, /delegated tasks select Codex's current visible catalog default \(currently `gpt-5\.6-sol`\)/i);
-  assert.match(readme, /GPT-5\.7 or GPT-6 are picked up automatically/i);
+  assert.match(readme, /delegated tasks select Codex's current visible catalog default/i);
+  assert.match(readme, /catalog changes take effect automatically/i);
+  for (const source of [agent, rescue, runtimeSkill, readme]) {
+    assert.doesNotMatch(source, /gpt-\d[.\d]*-(?:astra|sol|terra|luna)\b/i);
+  }
   assert.match(readme, /explicit `--model` or `--effort` always overrides/i);
-  assert.match(readme, /--model gpt-5\.6-terra --effort medium/i);
+  assert.match(readme, /--model <model-id> --effort medium/i);
+  assert.match(readme, /model = "<model-id>"/);
   assert.match(readme, /`spark`, the plugin maps that to `gpt-5\.3-codex-spark`/i);
   assert.match(readme, /continue a previous Codex task/i);
   assert.match(readme, /### `\/codex:setup`/);
@@ -195,7 +206,10 @@ test("internal docs use task terminology for rescue runs", () => {
   const promptingSkill = read("skills/gpt-5-4-prompting/SKILL.md");
   const promptRecipes = read("skills/gpt-5-4-prompting/references/codex-prompt-recipes.md");
 
-  assert.match(runtimeSkill, /codex-companion\.mjs" task "<raw arguments>"/);
+  assert.match(runtimeSkill, /codex-companion\.mjs" task -- "\$task_text"/);
+  assert.doesNotMatch(runtimeSkill, /task "<raw arguments>"/);
+  assert.match(promptingSkill, /only when drafting a new GPT-5\.4/i);
+  assert.doesNotMatch(promptRecipes, /diagnosis.*write mode/i);
   assert.match(runtimeSkill, /Use `task` for every rescue request/i);
   assert.match(runtimeSkill, /task --resume-last/i);
   assert.match(promptingSkill, /Use `task` when the task is diagnosis/i);
@@ -220,7 +234,10 @@ test("setup command can offer Codex install and still points users to codex logi
   assert.match(setup, /argument-hint:\s*'\[--enable-review-gate\|--disable-review-gate\]'/);
   assert.match(setup, /AskUserQuestion/);
   assert.match(setup, /npm install -g @openai\/codex/);
-  assert.match(setup, /codex-companion\.mjs" setup --json \$ARGUMENTS/);
+  assert.match(setup, /codex-companion\.mjs" setup --json$/m);
+  assert.doesNotMatch(setup, /setup --json .*\$ARGUMENTS/);
+  assert.match(setup, /Reject other input and conflicting selections/i);
+  assert.match(setup, /repeat the same setup command with the same validated option/i);
   assert.match(readme, /!codex login/);
   assert.match(readme, /offer to install Codex for you/i);
   assert.match(readme, /\/codex:setup --enable-review-gate/);

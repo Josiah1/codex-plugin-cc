@@ -716,6 +716,27 @@ test("write task output focuses on the Codex result without generic follow-up hi
   assert.equal(result.stdout, "Handled the requested task.\nTask prompt accepted.\n");
 });
 
+test("task preserves literal text after -- without interpreting it as runtime options", () => {
+  const repo = makeTempDir();
+  const binDir = makeTempDir();
+  installFakeCodex(binDir);
+  initGitRepo(repo);
+  const prompt = "  Diagnose --write and --model demo\nkeep  'quotes' and \"spaces\"\n--cwd / --prompt-file absent --resume --background\n";
+  for (const options of [[], ["--write", "--model", "selected", "--effort", "high"]]) {
+    const result = run("node", [SCRIPT, "task", ...options, "--", prompt], {
+      cwd: repo,
+      env: buildEnv(binDir)
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const { lastTurnStart } = JSON.parse(fs.readFileSync(path.join(binDir, "fake-codex-state.json"), "utf8"));
+    const { jobs } = JSON.parse(fs.readFileSync(path.join(resolveStateDir(repo), "state.json"), "utf8"));
+    assert.equal(jobs[0].write, options.includes("--write"));
+    assert.equal(lastTurnStart.model, options.length ? "selected" : "gpt-6");
+    assert.equal(lastTurnStart.effort, options.length ? "high" : "max");
+    assert.equal(lastTurnStart.prompt, prompt);
+  }
+});
+
 test("task --resume acts like --resume-last without leaking the flag into the prompt", () => {
   const repo = makeTempDir();
   const binDir = makeTempDir();

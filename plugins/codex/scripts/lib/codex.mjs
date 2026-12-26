@@ -1157,7 +1157,7 @@ export async function runAppServerTurn(cwd, options = {}) {
       threadId
     });
 
-    const prompt = options.prompt?.trim() || options.defaultPrompt || "";
+    const prompt = options.prompt?.trim() ? options.prompt : options.defaultPrompt || "";
     if (!prompt) {
       throw new Error("A prompt is required for this Codex run.");
     }

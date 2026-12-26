@@ -27,7 +27,7 @@ Execution mode rules:
   - Recommend waiting only when the review is clearly tiny, roughly 1-2 files total and no sign of a broader directory-sized change.
   - In every other case, including unclear size, recommend background.
   - When in doubt, run the review instead of declaring that there is nothing to review.
-- Then use `AskUserQuestion` exactly once with two options, putting the recommended option first and suffixing its label with `(Recommended)`:
+- Only when neither execution flag was supplied, use `AskUserQuestion` exactly once with the two options below. Put the recommended option first and suffix its label with `(Recommended)`.
   - `Wait for results`
   - `Run in background`
 

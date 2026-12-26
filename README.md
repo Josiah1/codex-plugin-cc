@@ -145,7 +145,7 @@ Examples:
 /codex:rescue investigate why the tests started failing
 /codex:rescue fix the failing test with the smallest safe patch
 /codex:rescue --resume apply the top fix from the last run
-/codex:rescue --model gpt-5.6-terra --effort medium investigate the flaky integration test
+/codex:rescue --model <model-id> --effort medium investigate the flaky integration test
 /codex:rescue --model spark fix the issue quickly
 /codex:rescue --background investigate the regression
 ```
@@ -158,7 +158,7 @@ Ask Codex to redesign the database connection to be more resilient.
 
 **Notes:**
 
-- delegated tasks select Codex's current visible catalog default (currently `gpt-5.6-sol`) and its strongest standard reasoning effort, preferring `max`; future catalog defaults such as GPT-5.7 or GPT-6 are picked up automatically.
+- Delegated tasks select Codex's current visible catalog default and its strongest standard reasoning effort, preferring `max`. Catalog changes take effect automatically. Replace `<model-id>` with an available model ID.
 - an explicit `--model` or `--effort` always overrides the corresponding default and is passed through unchanged.
 - if you say `spark`, the plugin maps that to `gpt-5.3-codex-spark`
 - follow-up rescue requests can continue the latest Codex task in the repo
@@ -274,7 +274,7 @@ The Codex plugin wraps the [Codex app server](https://developers.openai.com/code
 Delegated `/codex:rescue` tasks use Codex's current visible catalog default model and its strongest standard effort, preferring `max`. Override either value per call with `--model` or `--effort`; explicit values take precedence. Other Codex configuration still comes from your user-level or trusted project-level `config.toml`. For example:
 
 ```toml
-model = "gpt-5.6-terra"
+model = "<model-id>"
 model_reasoning_effort = "high"
 ```
 
